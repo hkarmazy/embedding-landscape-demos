@@ -1,0 +1,236 @@
+<meta charset="utf-8">
+<title>Two Candidate Learners</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,600&display=swap">
+<style>
+/* Layout: one reading column; accuracy bars, then space measures, then the two 3D views side by side. */
+:root {
+  --bg: #f6f7f5; --fg: #17201b; --muted: #59645d; --line: #d9ded8; --panel: #ffffff; --scene: #fcfcfb;
+  --accent: #1f6f5c; --accent-soft: #e2efe9; --warn: #8a5a00; --warn-soft: #fbf0d9;
+  --a: #2a78d6; --b: #1baf7a; --c: #eb6834; --d: #6250d6; --freq: #17201b; --rare: #d99a00; --grid: #e1e0d9; --axis: #c3c2b7;
+  --display: "Fraunces", Georgia, serif;
+  --text: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121614; --fg: #e6ebe7; --muted: #9aa69e; --line: #2b332e; --panel: #1a1f1c; --scene: #161a18;
+  --accent: #6cc4a8; --accent-soft: #1d3029; --warn: #e9b44c; --warn-soft: #2e2716;
+  --a: #3987e5; --b: #199e70; --c: #d95926; --d: #9085e9; --freq: #e6ebe7; --rare: #e0a100; --grid: #2c2c2a; --axis: #383835; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #121614; --fg: #e6ebe7; --muted: #9aa69e; --line: #2b332e; --panel: #1a1f1c; --scene: #161a18;
+  --accent: #6cc4a8; --accent-soft: #1d3029; --warn: #e9b44c; --warn-soft: #2e2716;
+  --a: #3987e5; --b: #199e70; --c: #d95926; --d: #9085e9; --freq: #e6ebe7; --rare: #e0a100; --grid: #2c2c2a; --axis: #383835; color-scheme: dark; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--text); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 30px; }
+.wrap > *, section > * { min-width: 0; }
+.eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+h1 { font: 600 clamp(26px, 4.5vw, 38px)/1.15 var(--display); margin: 6px 0 0; text-wrap: balance; }
+h2 { font: 600 22px/1.25 var(--display); margin: 0; text-wrap: balance; }
+h3 { font: 600 15px/1.3 var(--text); margin: 0; }
+p { margin: 0; max-width: 72ch; }
+.lede { color: var(--muted); }
+section { display: grid; gap: 14px; }
+.note { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: 12px 14px; border-radius: 0 6px 6px 0; display: grid; gap: 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; }
+.key { display: inline-flex; align-items: center; gap: 7px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+@media (max-width: 820px) { .charts { grid-template-columns: 1fr; } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 8px; min-width: 0; }
+svg { display: block; width: 100%; height: auto; }
+svg text { font-family: var(--text); fill: var(--muted); font-size: 11px; }
+svg .val { fill: var(--fg); font-size: 10.5px; font-weight: 600; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; }
+.tile .k { font: 500 11px var(--mono); color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.tile .v { font: 600 19px var(--text); font-variant-numeric: tabular-nums; }
+.tile .s { font: 12px var(--mono); color: var(--muted); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 6px 9px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { font: 500 11.5px var(--mono); color: var(--muted); }
+.scenes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 760px) { .scenes { grid-template-columns: 1fr; } }
+.scene { background: var(--scene); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; position: relative; }
+.scene .box { width: 100%; aspect-ratio: 1 / 0.9; touch-action: none; cursor: grab; }
+.scene .tag { position: absolute; left: 10px; top: 8px; font: 600 13px var(--text); color: var(--fg); pointer-events: none; }
+.scene .hint { position: absolute; left: 10px; bottom: 6px; font: 11px var(--mono); color: var(--muted); pointer-events: none; }
+.src { font: 12px/1.5 var(--mono); color: var(--muted); }
+</style>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Sparse naming project · candidate comparison</div>
+  <h1>Learner and Graph Comparison</h1>
+  <p class="lede">Two learners, today's learner and logit_adjust, each trained on the original and on the shuffled
+  small-world graph: four set-ups on the same 20 test seeds (100–119), every token named. Bars are means with 95%
+  intervals over seeds.</p>
+</header>
+
+<div class="note">
+  <h3>Read this before comparing</h3>
+  <p>Comparing along a row of the 2 × 2 changes one thing at a time: the graph (original: linked objects are often
+  look-alikes; shuffled: links fall between arbitrary objects) or the learner (logit_adjust hands the network the base
+  rates during training and removes them at test, so it makes up for rarity, which the project's rule forbids for the
+  main learner). The original-graph set-ups are the frozen Study A runs. Flagged runs (ended more than 10 points below
+  their best) are kept in the bars and listed here: <span id="flags"></span>. None of the four has been run with
+  sparse naming yet.</p>
+</div>
+
+<section>
+  <h2>Accuracy</h2>
+  <div class="legend" id="legend"></div>
+  <div class="charts">
+    <div class="card"><h3>After Zipf + small-world training</h3><svg id="chart-zipf_sw" role="img" aria-label="Accuracy after Zipf plus small-world training"></svg></div>
+    <div class="card"><h3>After Uniform training</h3><svg id="chart-uniform" role="img" aria-label="Accuracy after Uniform training"></svg></div>
+  </div>
+  <p class="src">In context = new Zipf + small-world test episodes, every object counted equally. Alone = each test image
+  by itself. Random order = Uniform test episodes. Hover a bar for its value and interval. Sources are named under each learner below.</p>
+  <div class="tiles" id="gains"></div>
+</section>
+
+<section>
+  <h2>How the embedding space is used</h2>
+  <p>Measured on single test images, every object counted equally. Separation is the spread between objects divided by
+  the spread within them (no units; higher = objects further apart for their size). Directions used is the effective
+  number of dimensions. Size is the total variance (depends on scale; geometric mean over seeds). Spread is an object's
+  own spread relative to the spread between objects (lower = tighter).</p>
+  <div class="scroll"><table id="space"></table></div>
+</section>
+
+<section>
+  <h2>The image space in 3D, seed 100</h2>
+  <p>Every test image of the Zipf + small-world run, embedded by the network on its own (before any context), projected to
+  the run's own first three main directions. Dark: frequent objects (0–8); yellow: rare (9–31); large dots: each object's
+  centre. Dragging one view turns all four.</p>
+  <div class="legend"><span class="key"><span class="dot" style="background:var(--freq)"></span>frequent object</span>
+    <span class="key"><span class="dot" style="background:var(--rare)"></span>rare object</span></div>
+  <div class="scenes" id="scenes"></div>
+  <p class="src" id="scene-src"></p>
+</section>
+<p class="src" id="sources"></p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(() => {
+  const D = /*DATA*/null;
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const KEYS = Object.keys(D.sets), COL = { A: '--a', B: '--b', C: '--c', D: '--d' };
+  document.getElementById('flags').textContent = KEYS.map(k => `${D.sets[k].short}: ` + (D.sets[k].flagged.length ?
+    `${D.sets[k].flagged.join(', ')} (rare in context without it: ${D.sets[k].rare_ctx_without_flagged[0].toFixed(1)}%, n = ${D.sets[k].rare_ctx_without_flagged[1]})` : 'none')).join('; ');
+  document.getElementById('legend').innerHTML = KEYS.map(k =>
+    `<span class="key"><span class="sw" style="background:var(${COL[k]})"></span>${D.sets[k].label} (n = ${D.sets[k].n.zipf_sw})</span>`).join('');
+  document.getElementById('sources').textContent = KEYS.map(k => `${k}: ${D.sets[k].source}`).join(' · ') +
+    ' · space measures from each run\'s results.json (test_isolated).';
+
+  function chart(cond) {
+    const svg = document.getElementById(`chart-${cond}`), W = 560, H = 300, m = { l: 38, r: 8, t: 12, b: 54 };
+    const groups = D.meas, gw = (W - m.l - m.r) / groups.length, bw = gw * 0.82 / KEYS.length;
+    const y = v => m.t + (H - m.t - m.b) * (1 - v / 100);
+    let s = `<svg viewBox="0 0 ${W} ${H}">`;
+    for (const t of [0, 25, 50, 75, 100]) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="${css('--grid')}" stroke-width="1"/>` +
+      `<text x="${m.l - 6}" y="${y(t) + 4}" text-anchor="end">${t}</text>`;
+    groups.forEach((g, i) => {
+      const x0 = m.l + i * gw + gw / 2;
+      KEYS.forEach((k, j) => {
+        const [mean, lo, hi, n] = D.sets[k].acc[cond][g.key], x = x0 + (j - (KEYS.length - 1) / 2) * (bw + 2) - bw / 2;
+        const top = y(mean), c = css(COL[k]);
+        s += `<g><title>${D.sets[k].short}: ${g.group} ${g.test} ${mean.toFixed(1)}% [${lo.toFixed(1)}, ${hi.toFixed(1)}], n = ${n}</title>` +
+          `<path d="M${x},${y(0)} V${top + 4} q0,-4 4,-4 h${bw - 8} q4,0 4,4 V${y(0)} Z" fill="${c}"/>` +
+          `<line x1="${x + bw / 2}" x2="${x + bw / 2}" y1="${y(lo)}" y2="${y(hi)}" stroke="${css('--fg')}" stroke-width="1.4"/>` +
+          `<rect x="${x}" y="${m.t}" width="${bw}" height="${H - m.b - m.t}" fill="transparent"/></g>`;
+        s += `<text class="val" x="${x + bw / 2}" y="${Math.min(y(hi), top) - 5}" text-anchor="middle">${mean.toFixed(0)}</text>`;
+      });
+      s += `<text x="${x0}" y="${H - m.b + 16}" text-anchor="middle" style="fill:${css('--fg')};font-weight:600">${g.group}</text>` +
+        `<text x="${x0}" y="${H - m.b + 31}" text-anchor="middle">${g.test}</text>`;
+    });
+    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(0)}" y2="${y(0)}" stroke="${css('--axis')}"/></svg>`;
+    svg.outerHTML = s.replace('<svg ', `<svg id="chart-${cond}" role="img" aria-label="Accuracy, ${cond}" `);
+  }
+  function tiles() {
+    const t = [];
+    for (const cond of ['zipf_sw', 'uniform']) for (const k of KEYS) {
+      const [mean, lo, hi] = D.sets[k].acc[cond].context_gain_rare;
+      t.push(`<div class="tile"><span class="k">${cond === 'zipf_sw' ? 'Zipf + SW' : 'Uniform'} · context gain, rare</span>` +
+        `<span class="v" style="color:var(${COL[k]})">${mean >= 0 ? '+' : ''}${mean.toFixed(1)} points</span>` +
+        `<span class="s">${D.sets[k].short} · [${lo.toFixed(1)}, ${hi.toFixed(1)}]</span></div>`);
+    }
+    document.getElementById('gains').innerHTML = t.join('');
+  }
+  function spaceTable() {
+    const ms = [['Separation', 'separation', 2], ['Directions', 'eff_dim', 1], ['Size', 'total_var', 1],
+                ['Spread, freq.', 'spread_frequent', 2], ['Spread, rare', 'spread_rare', 2]];
+    let h = '';
+    for (const [cond, cl] of [['zipf_sw', 'After Zipf + small-world training'], ['uniform', 'After Uniform training']]) {
+      h += `<thead><tr><th>${cl}</th>` + ['image alone', 'output'].map(sp => ms.map(([lab]) => `<th>${sp} · ${lab}</th>`).join('')).join('') + '</tr></thead><tbody>';
+      for (const k of KEYS) {
+        h += `<tr><td style="color:var(${COL[k]});font-weight:600">${D.sets[k].short}</td>`;
+        for (const sp of ['representation', 'representation_output']) for (const [, m, dp] of ms) {
+          const v = D.sets[k].space[cond][sp][m];
+          h += `<td title="${v.length > 1 ? `[${v[1]}, ${v[2]}]` : 'geometric mean over seeds'}">${Number(v[0]).toFixed(dp)}</td>`;
+        }
+        h += '</tr>';
+      }
+      h += '</tbody>';
+    }
+    document.getElementById('space').innerHTML = h;
+  }
+  function scenes() {
+    const host = document.getElementById('scenes');
+    if (!window.THREE || !THREE.OrbitControls) { host.innerHTML = '<p class="src">The 3D library did not load here.</p>'; return; }
+    const views = [];
+    for (const k of KEYS) {
+      const el = document.createElement('div'); el.className = 'scene';
+      el.innerHTML = `<div class="box"></div><span class="tag" style="color:var(${COL[k]})">${D.sets[k].short}</span><span class="hint">drag · zoom</span>`;
+      host.appendChild(el);
+      const box = el.querySelector('.box');
+      const r = new THREE.WebGLRenderer({ antialias: true }); r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); box.appendChild(r.domElement);
+      const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, 0.05, 50); cam.position.set(2.2, 1.6, 2.6);
+      const ctl = new THREE.OrbitControls(cam, r.domElement); ctl.enableDamping = true;
+      views.push({ k, box, r, scene, cam, ctl });
+    }
+    let syncing = false;
+    views.forEach(v => v.ctl.addEventListener('change', () => {
+      if (syncing) return; syncing = true;
+      views.forEach(o => { if (o !== v) { o.cam.position.copy(v.cam.position); o.cam.quaternion.copy(v.cam.quaternion); o.ctl.target.copy(v.ctl.target); o.ctl.update(); } });
+      syncing = false;
+    }));
+    function build() {
+      for (const v of views) {
+        while (v.scene.children.length) v.scene.remove(v.scene.children[0]);
+        v.scene.background = new THREE.Color(css('--scene'));
+        const c = D.sets[v.k].cloud, fq = new THREE.Color(css('--freq')), rr = new THREE.Color(css('--rare'));
+        const pos = [], col = [];
+        c.pts.forEach((p, i) => { pos.push(...p); const cc = Math.floor(i / 100) < 9 ? fq : rr; col.push(cc.r, cc.g, cc.b); });
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+        v.scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 0.022, vertexColors: true, transparent: true, opacity: 0.55 })));
+        const cp = [], cc = [];
+        c.centres.forEach((p, i) => { cp.push(...p); const q = i < 9 ? fq : rr; cc.push(q.r, q.g, q.b); });
+        const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3));
+        g2.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3));
+        v.scene.add(new THREE.Points(g2, new THREE.PointsMaterial({ size: 0.09, vertexColors: true })));
+        const grid = new THREE.GridHelper(2.4, 12, new THREE.Color(css('--line')), new THREE.Color(css('--line'))); grid.position.y = -1.05; v.scene.add(grid);
+      }
+    }
+    function resize() { for (const v of views) { const w = v.box.clientWidth, h = v.box.clientHeight || w * 0.9;
+      v.r.setSize(w, h, false); v.r.domElement.style.width = '100%'; v.r.domElement.style.height = '100%'; v.cam.aspect = w / h; v.cam.updateProjectionMatrix(); } }
+    views.forEach(v => new ResizeObserver(resize).observe(v.box));
+    build(); resize();
+    new MutationObserver(build).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', build);
+    (function loop() { views.forEach(v => { v.ctl.update(); v.r.render(v.scene, v.cam); }); requestAnimationFrame(loop); })();
+    document.getElementById('scene-src').textContent = KEYS.map(k =>
+      `${k}: ${D.sets[k].cloud.run}, first three directions hold ${(100 * D.sets[k].cloud.var3).toFixed(0)}% of the variance`).join(' · ');
+  }
+  const all = () => { chart('zipf_sw'); chart('uniform'); };
+  all(); tiles(); spaceTable(); scenes();
+  new MutationObserver(all).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', all);
+})();
+</script>

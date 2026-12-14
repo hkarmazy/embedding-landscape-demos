@@ -1,0 +1,202 @@
+<meta charset="utf-8">
+<title>Landscape During Training</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,600&display=swap">
+<style>
+/* Layout: controls on top, the two landscapes side by side (stacked on phones), reading notes below. */
+:root {
+  --bg: #f6f7f5; --fg: #17201b; --muted: #59645d; --line: #d9ded8; --panel: #ffffff; --scene: #fcfcfb;
+  --accent: #1f6f5c; --accent-soft: #e2efe9; --warn: #8a5a00; --warn-soft: #fbf0d9;
+  --freq: #2a78d6; --rare: #eb6834; --ground-high: #f1f3ef; --ground-low: #a7aea9; --gridline: #6e7570;
+  --display: "Fraunces", Georgia, serif;
+  --text: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121614; --fg: #e6ebe7; --muted: #9aa69e; --line: #2b332e; --panel: #1a1f1c; --scene: #161a18;
+  --accent: #6cc4a8; --accent-soft: #1d3029; --warn: #e9b44c; --warn-soft: #2e2716;
+  --freq: #3987e5; --rare: #d95926; --ground-high: #6d746f; --ground-low: #363c38; --gridline: #b9c0bb; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #121614; --fg: #e6ebe7; --muted: #9aa69e; --line: #2b332e; --panel: #1a1f1c; --scene: #161a18;
+  --accent: #6cc4a8; --accent-soft: #1d3029; --warn: #e9b44c; --warn-soft: #2e2716;
+  --freq: #3987e5; --rare: #d95926; --ground-high: #6d746f; --ground-low: #363c38; --gridline: #b9c0bb; color-scheme: dark; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--text); }
+.wrap { max-width: 1200px; margin: 0 auto; padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 20px; }
+.wrap > * { min-width: 0; }
+.eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+h1 { font: 600 clamp(26px, 4.5vw, 38px)/1.15 var(--display); margin: 6px 0 0; text-wrap: balance; }
+h2 { font: 600 16px/1.3 var(--text); margin: 0; }
+p { margin: 0; max-width: 72ch; }
+.lede { color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+button.chip { font: 500 13px var(--text); color: var(--fg); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 999px; padding: 5px 14px; cursor: pointer; }
+button.chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+button.chip:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.slider { flex: 1 1 260px; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.slider input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.epoch { font: 600 15px var(--mono); font-variant-numeric: tabular-nums; min-width: 7.5em; }
+.key { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 800px) { .pair { grid-template-columns: 1fr; } }
+.panel { display: grid; gap: 8px; min-width: 0; }
+.scene { background: var(--scene); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; position: relative; }
+.box { width: 100%; aspect-ratio: 1 / 0.85; touch-action: none; cursor: grab; }
+.hint { position: absolute; left: 10px; bottom: 6px; font: 11px var(--mono); color: var(--muted); pointer-events: none; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; display: grid; }
+.stat .k { font: 500 11px var(--mono); color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.stat .v { font: 600 18px var(--text); font-variant-numeric: tabular-nums; }
+.notes { display: grid; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.note { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: 10px 14px; border-radius: 0 6px 6px 0; font-size: 14px; }
+.src { font: 12px/1.5 var(--mono); color: var(--muted); }
+</style>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Sparse naming project · demo</div>
+  <h1>Landscape During Training</h1>
+  <p class="lede">How the image space of the logit-adjusted learner (shuffled graph, every token named) takes shape over
+  300 epochs. Each object is a valley; dots are its test images. Left: Uniform training. Right: Zipf + small-world
+  training. Drag either view to turn both.</p>
+</header>
+
+<div class="controls">
+  <button class="chip" id="play" aria-pressed="false">Play</button>
+  <div class="slider"><input type="range" id="frame" min="0" max="0" value="0" aria-label="Epoch">
+    <span class="epoch" id="epoch">epoch 0</span></div>
+  <span class="key"><span class="dot" style="background:var(--freq)"></span>frequent objects (0–8)</span>
+  <span class="key"><span class="dot" style="background:var(--rare)"></span>rare objects (9–31)</span>
+</div>
+
+<div class="pair" id="pair"></div>
+
+<div class="notes">
+  <h2>How to read it</h2>
+  <p>The floor is the plane of the two main directions of the trained space, kept fixed for every epoch, so the motion
+  is the space itself changing. Each object is a valley centred on its test images, as wide as their spread and as deep
+  as the learner's own estimate of how often the object occurs. The ground is shaded by depth: the darker, the deeper.
+  Dots are the test images, blue for frequent objects and orange for rare ones. At epoch 0 the untrained network piles
+  everything together; as training goes on, objects pull apart into their own valleys.</p>
+  <p>Both panels and all epochs share one scale: the frame is set by the largest extent either run reaches at any
+  epoch, and valley depth uses the same units everywhere, so sizes and depths can be compared directly. Grid lines
+  follow the surface. Under each view: validation accuracy on rare objects at that epoch, in context and alone, and the
+  size of the space (total variance of the test images' embeddings, every dimension).</p>
+  <div class="note">A demonstration on one settings seed (seed 0), not a result: the landscape is drawn in two
+  dimensions from the 64-dimensional space, and the 64-dimensional measures are in the landscape analysis.</div>
+  <p class="src" id="src"></p>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(() => {
+  const D = /*DATA*/null;
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const keys = Object.keys(D.conds), G = D.grid, H = 0.7;
+  const nF = D.conds[keys[0]].frames.length;
+  const slider = document.getElementById('frame'); slider.max = String(nF - 1);
+  document.getElementById('src').textContent = 'Source: ' + keys.map(k => D.conds[k].run).join(', ') +
+    ' (snapshots.npz and metrics.csv); built by results/scripts/build_training_landscape_page.py.';
+  const pair = document.getElementById('pair');
+  if (!window.THREE || !THREE.OrbitControls) { pair.innerHTML = '<p class="src">The 3D library did not load here.</p>'; return; }
+  const views = [];
+  for (const k of keys) {
+    const el = document.createElement('div'); el.className = 'panel';
+    el.innerHTML = `<h2>${D.conds[k].label}</h2><div class="scene"><div class="box"></div><span class="hint">drag · zoom</span></div>
+      <div class="stats"><div class="stat"><span class="k">Rare, in context</span><span class="v" data-ctx>–</span></div>
+      <div class="stat"><span class="k">Rare, alone</span><span class="v" data-alone>–</span></div>
+      <div class="stat"><span class="k">Space size</span><span class="v" data-size>–</span></div></div>`;
+    pair.appendChild(el);
+    const box = el.querySelector('.box');
+    const r = new THREE.WebGLRenderer({ antialias: true }); r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); box.appendChild(r.domElement);
+    const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, 1, 0.05, 50);
+    cam.position.set(0, 1.9, 2.3);
+    const ctl = new THREE.OrbitControls(cam, r.domElement); ctl.enableDamping = true; ctl.target.set(0, -0.15, 0);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.9); sun.position.set(1.8, 2.4, 1.2); scene.add(sun);
+    const geo = new THREE.PlaneGeometry(2, 2, G - 1, G - 1); geo.rotateX(-Math.PI / 2);
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(G * G * 3), 3));
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    scene.add(mesh);
+    const STEP = 4, lines = [];
+    for (let a = 0; a < G; a += STEP) for (let b = 0; b < G - 1; b++) {
+      lines.push([a, b, a, b + 1]); lines.push([b, a, b + 1, a]);       // along both directions
+    }
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(lines.length * 6), 3));
+    const grid = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ transparent: true, opacity: 0.45 }));
+    scene.add(grid);
+    const nDots = D.conds[k].frames[0].dots.length;
+    const dg = new THREE.BufferGeometry();
+    dg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(nDots * 3), 3));
+    dg.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(nDots * 3), 3));
+    const dots = new THREE.Points(dg, new THREE.PointsMaterial({ size: 0.034, vertexColors: true }));
+    scene.add(dots);
+    views.push({ k, el, box, r, scene, cam, ctl, geo, dg, nDots, lg, lines, grid });
+  }
+  let syncing = false;
+  views.forEach(v => v.ctl.addEventListener('change', () => {
+    if (syncing) return; syncing = true;
+    views.forEach(o => { if (o !== v) { o.cam.position.copy(v.cam.position); o.cam.quaternion.copy(v.cam.quaternion); o.ctl.target.copy(v.ctl.target); o.ctl.update(); } });
+    syncing = false;
+  }));
+  const heightAt = (f, x, z) => {         // bilinear lookup of the surface at a dot
+    const gx = Math.min(G - 1.001, Math.max(0, (x + 1) / 2 * (G - 1))), gz = Math.min(G - 1.001, Math.max(0, (z + 1) / 2 * (G - 1)));
+    const i = Math.floor(gx), j = Math.floor(gz), a = gx - i, b = gz - j, d = f.depth;
+    const at = (ii, jj) => d[jj * G + ii];
+    return -H * ((1 - a) * (1 - b) * at(i, j) + a * (1 - b) * at(i + 1, j) + (1 - a) * b * at(i, j + 1) + a * b * at(i + 1, j + 1));
+  };
+  function show(idx) {
+    const cF = new THREE.Color(css('--freq')), cR = new THREE.Color(css('--rare'));
+    const cHigh = new THREE.Color(css('--ground-high')), cLow = new THREE.Color(css('--ground-low'));
+    const cLine = new THREE.Color(css('--gridline'));
+    for (const v of views) {
+      const f = D.conds[v.k].frames[idx], pos = v.geo.attributes.position, col = v.geo.attributes.color;
+      for (let n = 0; n < G * G; n++) {
+        const i = n % G, j = Math.floor(n / G);
+        pos.setXYZ(n, -1 + 2 * i / (G - 1), -H * f.depth[n], -1 + 2 * j / (G - 1));
+        const c = cHigh.clone().lerp(cLow, Math.pow(f.depth[n], 0.8)); col.setXYZ(n, c.r, c.g, c.b);   // darker = deeper
+      }
+      pos.needsUpdate = true; col.needsUpdate = true; v.geo.computeVertexNormals();
+      const lp = v.lg.attributes.position, at = (i, j) => [-1 + 2 * i / (G - 1), -H * f.depth[j * G + i] + 0.004, -1 + 2 * j / (G - 1)];
+      v.lines.forEach(([i1, j1, i2, j2], n) => { lp.setXYZ(2 * n, ...at(i1, j1)); lp.setXYZ(2 * n + 1, ...at(i2, j2)); });
+      lp.needsUpdate = true; v.grid.material.color = cLine;
+      const dp = v.dg.attributes.position, dc = v.dg.attributes.color, per = D.conds[v.k].per_obj;
+      f.dots.forEach(([x, z], i) => {
+        dp.setXYZ(i, x, heightAt(f, x, z) + 0.015, z);
+        const c = Math.floor(i / per) < 9 ? cF : cR; dc.setXYZ(i, c.r, c.g, c.b);
+      });
+      dp.needsUpdate = true; dc.needsUpdate = true;
+      v.scene.background = new THREE.Color(css('--scene'));
+      v.el.querySelector('[data-ctx]').textContent = f.acc_ctx == null ? 'before training' : `${f.acc_ctx.toFixed(1)}%`;
+      v.el.querySelector('[data-alone]').textContent = f.acc_alone == null ? 'before training' : `${f.acc_alone.toFixed(1)}%`;
+      v.el.querySelector('[data-size]').textContent = f.total_var.toFixed(1);
+    }
+    document.getElementById('epoch').textContent = `epoch ${D.conds[keys[0]].frames[idx].epoch}`;
+    slider.value = String(idx);
+  }
+  function resize() { for (const v of views) { const w = v.box.clientWidth, h = v.box.clientHeight || w * 0.85;
+    v.r.setSize(w, h, false); v.r.domElement.style.width = '100%'; v.r.domElement.style.height = '100%'; v.cam.aspect = w / h; v.cam.updateProjectionMatrix(); } }
+  views.forEach(v => new ResizeObserver(resize).observe(v.box));
+  let playing = false, last = 0, idx = 0;
+  const playBtn = document.getElementById('play');
+  playBtn.addEventListener('click', () => {
+    playing = !playing; if (playing && idx >= nF - 1) idx = 0;
+    playBtn.textContent = playing ? 'Pause' : 'Play'; playBtn.setAttribute('aria-pressed', String(playing));
+  });
+  slider.addEventListener('input', () => { idx = Number(slider.value); show(idx); });
+  new MutationObserver(() => show(idx)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => show(idx));
+  resize(); show(0);
+  (function loop(ts) {
+    if (playing && ts - last > 650) { last = ts; idx += 1; if (idx >= nF) { idx = nF - 1; playing = false; playBtn.textContent = 'Play'; playBtn.setAttribute('aria-pressed', 'false'); } show(idx); }
+    views.forEach(v => { v.ctl.update(); v.r.render(v.scene, v.cam); });
+    requestAnimationFrame(loop);
+  })(0);
+})();
+</script>

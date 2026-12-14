@@ -1,0 +1,276 @@
+<meta charset="utf-8">
+<title>Embedding Space in 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,600&display=swap">
+<style>
+/* Layout: the 3D scene first with its controls; the reading guide beside it, stacking on phones. */
+:root {
+  --bg: #f6f7f5; --fg: #17201b; --muted: #59645d; --line: #d9ded8; --panel: #ffffff; --scene: #fcfcfb;
+  --accent: #1f6f5c; --accent-soft: #e2efe9; --warn: #8a5a00; --warn-soft: #fbf0d9;
+  --display: "Fraunces", Georgia, serif;
+  --text: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121614; --fg: #e6ebe7; --muted: #9aa69e; --line: #2b332e; --panel: #1a1f1c; --scene: #161a18;
+  --accent: #6cc4a8; --accent-soft: #1d3029; --warn: #e9b44c; --warn-soft: #2e2716; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #121614; --fg: #e6ebe7; --muted: #9aa69e; --line: #2b332e; --panel: #1a1f1c; --scene: #161a18;
+  --accent: #6cc4a8; --accent-soft: #1d3029; --warn: #e9b44c; --warn-soft: #2e2716; color-scheme: dark; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--text); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 24px; }
+.wrap > * { min-width: 0; }
+.eyebrow { font: 500 12px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+h1 { font: 600 clamp(26px, 4.5vw, 38px)/1.15 var(--display); margin: 6px 0 0; text-wrap: balance; }
+h2 { font: 600 19px/1.25 var(--display); margin: 0; text-wrap: balance; }
+p { margin: 0; max-width: 64ch; }
+.lede { color: var(--muted); }
+.grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+.col { display: grid; gap: 14px; min-width: 0; }
+.scenebox { background: var(--scene); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; position: relative; }
+#scene { width: 100%; aspect-ratio: 1 / 0.86; max-width: 100%; display: block; touch-action: none; cursor: grab; }
+#scene:active { cursor: grabbing; }
+.hint { position: absolute; left: 10px; bottom: 8px; font: 12px var(--mono); color: var(--muted); pointer-events: none; }
+.fallback { padding: 24px; color: var(--muted); }
+.controls { display: grid; gap: 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.label { font: 500 12px var(--mono); color: var(--muted); letter-spacing: .04em; text-transform: uppercase; margin-right: 4px; min-width: 7.5em; }
+button.chip { font: 500 13px var(--text); color: var(--fg); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+button.chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.objchip { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; }
+.stat .k { font: 500 11px var(--mono); color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.stat .v { font: 600 20px var(--text); font-variant-numeric: tabular-nums; }
+.card { display: grid; gap: 6px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.card h3 { margin: 0; font: 600 15px/1.35 var(--text); }
+.src { font: 12px/1.5 var(--mono); color: var(--muted); }
+.note { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: 10px 14px; border-radius: 0 6px 6px 0; font-size: 14px; }
+a { color: var(--accent); }
+</style>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Sparse naming project · explainer</div>
+  <h1>Embedding Space in 3D</h1>
+  <p class="lede">The same simplified model as the flat explainer, in three dimensions: 8 made-up objects, objects 1–3
+  frequent. Drag to turn it, pinch or scroll to zoom. The real learner has 32 objects in 64 dimensions.</p>
+</header>
+
+<div class="grid">
+<div class="col">
+  <div class="scenebox"><div id="scene" role="img" aria-label="Rotatable 3D view of the simplified embedding space"></div>
+    <span class="hint">drag to rotate · scroll or pinch to zoom</span></div>
+  <div class="controls">
+    <div class="row" role="group" aria-label="View"><span class="label">View</span>
+      <button class="chip" id="v-points" data-view="points">Points in 3D</button>
+      <button class="chip" id="v-land" data-view="land">Landscape (depth = probable)</button>
+    </div>
+    <div class="row" role="group" aria-label="Training condition"><span class="label">Training</span>
+      <button class="chip" id="c-uniform" data-cond="uniform">Uniform</button>
+      <button class="chip" id="c-zipf" data-cond="zipf">Zipf</button>
+      <button class="chip" id="c-sw" data-cond="sw">Small-world</button>
+      <button class="chip" id="c-zipfsw" data-cond="zipf_sw">Zipf + small-world</button>
+    </div>
+    <div class="row" role="group" aria-label="Clusters"><span class="label">Clusters</span>
+      <button class="chip" id="m-model" data-mode="model">What the model does</button>
+      <button class="chip" id="m-expect" data-mode="expect">What you expected</button>
+    </div>
+    <div class="row" id="prevrow" role="group" aria-label="Previous object"><span class="label">Previous object</span></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><span class="k">Toy · rare, alone</span><span class="v" id="s-alone">–</span></div>
+    <div class="stat"><span class="k">Toy · rare, in context</span><span class="v" id="s-ctx">–</span></div>
+    <div class="stat"><span class="k">Toy · lean (fair 37.5%)</span><span class="v" id="s-lean">–</span></div>
+  </div>
+</div>
+
+<div class="col">
+  <div class="card">
+    <h3>Points in 3D: spread in every direction</h3>
+    <p>Each dot is a training image, and its colour is the object the learner would answer for it. The number of dots
+    follows how often the object is seen. In "What the model does", every cloud has the same spread in all three
+    directions; the images at the edge of a rare object's cloud turn the colour of a frequent neighbour, because the
+    border has moved into the rare object's space.</p>
+    <p>Switch to "What you expected": the frequent clouds shrink into tight balls and the rare ones swell.</p>
+  </div>
+  <div class="card">
+    <h3>Landscape: deep is not the same as tight</h3>
+    <p>The floor is the embedding space; the height of the surface shows how unlikely an object is at each spot, so
+    each object sits in a valley. Valley depth is how probable the object is; valley width is how spread its images
+    are. In the model, frequent objects get deeper and therefore broader valleys at the same width of spread. Pick a
+    previous object after small-world training and watch its neighbours' valleys deepen: that is context.</p>
+  </div>
+  <div class="card">
+    <h3>What the result files say</h3>
+    <p class="src">Full learner, Zipf-SW (Study A, base_tables.txt): lean 34.4% against a fair share of 28.1 (table 6);
+    "tighter" −0.40 in the image-alone space and −0.01 in the output space, so frequent objects are not tighter
+    (table 6); rare objects 66.4% alone and 88.9% in context (table 5). Only icdl_depth, which imposes depth, is
+    tighter: +0.29 (table 6).</p>
+  </div>
+  <div class="note">This is an idealised picture, not the trained network: borders come from image similarity times how
+  probable each object is (its frequency alone, or what follows the previous object in context). The toy scores come
+  from this picture, not from the experiment. See also the <a href="https://claude.ai/artifact/DczSFeg1kP59bmGzSYeiSL">flat
+  explainer</a>.</div>
+</div>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(() => {
+  const host = document.getElementById('scene');
+  if (!window.THREE || !THREE.OrbitControls) {
+    host.innerHTML = '<p class="fallback">The 3D library did not load, so the scene cannot be drawn here. The flat explainer shows the same model.</p>';
+    return;
+  }
+  const N = 8, FREQ_N = 3;
+  const PAL_L = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'];
+  const PAL_D = ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#0ca30c', '#9085e9', '#e66767'];
+  const isDark = () => { const t = document.documentElement.getAttribute('data-theme');
+    return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+  const pal = () => (isDark() ? PAL_D : PAL_L);
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+  // ---- the model: same as the flat explainer, with a third dimension
+  const RANK = [0, 3, 1, 4, 2, 5, 6, 7];
+  const order = []; for (let i = 0; i < N; i++) order[RANK[i]] = i;
+  const centre = k => { const a = 2 * Math.PI * order[k] / N; const y = order[k] % 2 ? 0.22 : -0.22;
+    return [Math.cos(a), y, Math.sin(a)]; };
+  const SIGMA = 0.34;
+  const state = { view: 'points', cond: 'zipf_sw', mode: 'model', prev: null };
+  const zipf = () => state.cond === 'zipf' || state.cond === 'zipf_sw';
+  const sw = () => state.cond === 'sw' || state.cond === 'zipf_sw';
+  function freqs() { const f = Array.from({ length: N }, (_, k) => zipf() ? Math.pow(k + 1, -1.1) : 1);
+    const s = f.reduce((a, b) => a + b, 0); return f.map(x => x / s); }
+  function sigmas(f) { if (state.mode === 'model') return f.map(() => SIGMA);
+    return f.map(x => SIGMA * Math.pow(x * N, -0.35)); }
+  const nbrs = k => { const p = order[k]; return [RANK[(p + 1) % N], RANK[(p + N - 1) % N]]; };
+  function prior(f, prev) { if (prev === null || !sw()) return f;
+    const link = new Array(N).fill(0.02); link[prev] = 1; for (const n of nbrs(prev)) link[n] = 1;
+    const p = f.map((x, k) => x * link[k]); const s = p.reduce((a, b) => a + b, 0); return p.map(x => x / s); }
+  const score = (p, k, sg, pr, dims) => { const c = centre(k);
+    const d2 = (p[0] - c[0]) ** 2 + (dims === 3 ? (p[1] - c[1]) ** 2 : 0) + (p[2] - c[2]) ** 2;
+    return -d2 / (2 * sg[k] ** 2) - dims * Math.log(sg[k]) + Math.log(pr[k]); };
+  function answer(p, sg, pr, dims = 3) { let b = 0, bv = -Infinity;
+    for (let k = 0; k < N; k++) { const v = score(p, k, sg, pr, dims); if (v > bv) { bv = v; b = k; } } return b; }
+
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const g = () => { let u = 0; while (u === 0) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); };
+  const BASE = Array.from({ length: 1400 }, () => [g(), g(), g()]);
+  const TEST = Array.from({ length: N }, () => Array.from({ length: 150 }, () => [g(), g(), g()]));
+
+  // ---- the scene
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  host.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 50);
+  camera.position.set(2.6, 2.2, 3.0);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.minDistance = 2; controls.maxDistance = 9;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  controls.autoRotate = !reduce; controls.autoRotateSpeed = 0.8;
+  renderer.domElement.addEventListener('pointerdown', () => { controls.autoRotate = false; });
+  scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.55); sun.position.set(2, 4, 3); scene.add(sun);
+  let group = new THREE.Group(); scene.add(group);
+
+  function label(text, sub) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 96; const x = c.getContext('2d');
+    x.fillStyle = css('--fg') || '#17201b'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = '600 46px "IBM Plex Sans", system-ui, sans-serif'; x.fillText(text, 128, sub ? 34 : 48);
+    if (sub) { x.font = '500 28px "IBM Plex Sans", system-ui, sans-serif'; x.fillText(sub, 128, 76); }
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
+    s.scale.set(0.5, 0.19, 1); return s;
+  }
+  function clear() { scene.remove(group); group.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
+    group = new THREE.Group(); scene.add(group); }
+
+  function buildPoints(f, sg, pr) {
+    const pos = [], col = [], P = pal().map(h => new THREE.Color(h)); let used = 0;
+    for (let k = 0; k < N; k++) { const n = Math.max(10, Math.round(f[k] * 1000)), c = centre(k);
+      for (let t = 0; t < n; t++) { const b = BASE[(used + t) % BASE.length];
+        const p = [c[0] + b[0] * sg[k], c[1] + b[1] * sg[k], c[2] + b[2] * sg[k]];
+        pos.push(...p); const a = P[answer(p, sg, pr)]; col.push(a.r, a.g, a.b); }
+      used += n; }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    group.add(new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.045, vertexColors: true, sizeAttenuation: true })));
+    const grid = new THREE.GridHelper(3.2, 16, new THREE.Color(css('--line')), new THREE.Color(css('--line')));
+    grid.position.y = -0.95; group.add(grid);
+    for (let k = 0; k < N; k++) { const c = centre(k), s = label(String(k + 1), k < FREQ_N ? 'frequent' : '');
+      s.position.set(c[0] * 1.42, c[1] + 0.32, c[2] * 1.42); group.add(s); }
+  }
+
+  function buildLand(f, sg, pr) {
+    const S = 150, size = 3.4, geo = new THREE.PlaneGeometry(size, size, S, S); geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position, P = pal().map(h => new THREE.Color(h)), col = [];
+    const flat = new THREE.Color(css('--scene')); const E = [];
+    for (let i = 0; i < pos.count; i++) { const p = [pos.getX(i), 0, pos.getZ(i)];
+      let dens = 0; for (let k = 0; k < N; k++) { const c = centre(k);
+        const d2 = (p[0] - c[0]) ** 2 + (p[2] - c[2]) ** 2;
+        dens += pr[k] * Math.exp(-d2 / (2 * sg[k] ** 2)) / (sg[k] ** 2); }
+      E.push(-Math.log(dens + 1e-12)); }
+    const Emin = Math.min(...E), cap = Emin + 9;
+    for (let i = 0; i < pos.count; i++) { const e = Math.min(E[i], cap); pos.setY(i, 0.13 * (e - cap));
+      const k = answer([pos.getX(i), 0, pos.getZ(i)], sg, pr, 2); const t = Math.min(1, (cap - e) / 6);
+      const c = flat.clone().lerp(P[k], 0.25 + 0.65 * t); col.push(c.r, c.g, c.b); }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
+    group.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+    for (let k = 0; k < N; k++) { const c = centre(k), s = label(String(k + 1), k < FREQ_N ? 'frequent' : '');
+      s.position.set(c[0], 0.32, c[2]); group.add(s); }
+  }
+
+  function stats(f, sg) {
+    let ok = 0, okc = 0, n = 0, fa = 0, tot = 0;
+    for (let k = 0; k < N; k++) { const c = centre(k);
+      for (const b of TEST[k]) { const p = [c[0] + b[0] * sg[k], c[1] + b[1] * sg[k], c[2] + b[2] * sg[k]];
+        const a = answer(p, sg, f); tot++; if (a < FREQ_N) fa++;
+        if (k >= FREQ_N) { n++; if (a === k) ok++;
+          const prevs = sw() ? [k, ...nbrs(k)] : [null]; let h = 0;
+          for (const q of prevs) if (answer(p, sg, prior(f, q)) === k) h++; okc += h / prevs.length; } } }
+    document.getElementById('s-alone').textContent = `${(100 * ok / n).toFixed(1)}%`;
+    document.getElementById('s-ctx').textContent = `${(100 * okc / n).toFixed(1)}%`;
+    document.getElementById('s-lean').textContent = `${(100 * fa / tot).toFixed(1)}%`;
+  }
+
+  function rebuild() {
+    scene.background = new THREE.Color(css('--scene'));
+    const f = freqs(), sg = sigmas(f), pr = prior(f, state.prev); clear();
+    if (state.view === 'points') buildPoints(f, sg, pr); else buildLand(f, sg, pr);
+    stats(f, sg);
+    document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)));
+    document.querySelectorAll('[data-cond]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cond === state.cond)));
+    document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === state.mode)));
+    document.querySelectorAll('[data-prev]').forEach(b => b.setAttribute('aria-pressed', String(String(state.prev) === b.dataset.prev)));
+    document.querySelectorAll('.objchip .dot').forEach((d, k) => d.style.background = pal()[k]);
+  }
+  const prevrow = document.getElementById('prevrow');
+  const none = document.createElement('button'); none.className = 'chip'; none.id = 'p-none'; none.dataset.prev = 'null';
+  none.textContent = 'None'; prevrow.appendChild(none);
+  for (let k = 0; k < N; k++) { const b = document.createElement('button'); b.className = 'chip objchip'; b.id = `p-${k}`;
+    b.dataset.prev = String(k); b.innerHTML = `<span class="dot"></span>${k + 1}`; prevrow.appendChild(b); }
+  document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.view) state.view = b.dataset.view; if (b.dataset.cond) state.cond = b.dataset.cond;
+    if (b.dataset.mode) state.mode = b.dataset.mode;
+    if (b.dataset.prev !== undefined) state.prev = b.dataset.prev === 'null' ? null : Number(b.dataset.prev);
+    rebuild(); });
+
+  function resize() { const w = host.clientWidth, h = host.clientHeight || w * 0.86;
+    renderer.setSize(w, h, false); renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
+    camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  new ResizeObserver(resize).observe(host);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', rebuild);
+  new MutationObserver(rebuild).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  resize(); rebuild();
+  (function loop() { controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); })();
+})();
+</script>
